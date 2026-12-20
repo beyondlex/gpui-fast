@@ -120,6 +120,15 @@ release, raise both together.
    the line. Unlike zed#59413, emoji are painted untransformed: that needs a
    transformation on every polychrome sprite (images too) and changes to the
    polychrome shaders, which differ from upstream's here.
+   A sixth exception is `App::open_window_now` (in `fast::open_window`):
+   upstream's `open_window` spawns the request on the foreground executor, and
+   its first poll takes the app borrow the caller's own update already holds.
+   A caller inside an update — a listener opening a popup, a test driving a
+   view — therefore cannot complete that task, and polling it once returns
+   `None`. The method is upstream's own `open_window_sync`, which upstream keeps
+   `pub(crate)` for its own tests, made public under this name; it builds the
+   window in place and draws it once before returning. `open_window` and
+   `open_window_sync` forward to the same `fast` body.
 6. **New files only inside `fast/`, or in our own crates** such as
    `crates/gpui_perf` (benchmarks, examples and the frame-measuring app).
    Documentation goes in `docs/`.

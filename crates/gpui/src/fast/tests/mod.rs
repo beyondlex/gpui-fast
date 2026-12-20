@@ -25,6 +25,7 @@ mod list_measure;
 mod misc;
 mod number_shaping;
 mod observers;
+mod open_window;
 mod oracle;
 mod pointer;
 mod pre_binding;

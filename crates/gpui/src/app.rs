@@ -1069,7 +1069,7 @@ pub struct App {
     pub(crate) accessibility_force_disabled: bool,
     pending_updates: usize,
     quit_mode: QuitMode,
-    quitting: bool,
+    pub(crate) quitting: bool,
 
     // We need to ensure the leak detector drops last, after all tasks, callbacks and things have been dropped.
     // Otherwise it may report false positives.
@@ -1079,9 +1079,9 @@ pub struct App {
 
 #[derive(Clone)]
 pub(crate) struct WindowUpdateEntry {
-    window_id: WindowId,
-    display_id: Option<DisplayId>,
-    pending_image_drops: Vec<Arc<RenderImage>>,
+    pub(crate) window_id: WindowId,
+    pub(crate) display_id: Option<DisplayId>,
+    pub(crate) pending_image_drops: Vec<Arc<RenderImage>>,
 }
 
 impl App {
@@ -1781,13 +1781,28 @@ impl App {
             return Task::ready(Err(anyhow::anyhow!("app is quitting")));
         }
         self.spawn(async move |cx: &mut AsyncApp| {
-            cx.update(|cx| {
-                if cx.quitting {
-                    anyhow::bail!("app is quitting");
-                }
-                cx.open_window_sync(options, build_root_view)
-            })
+            cx.update(|cx| crate::fast::open_window::open_sync(cx, options, build_root_view))
         })
+    }
+
+    /// Opens a window and returns its handle without going through the
+    /// foreground executor.
+    ///
+    /// [`App::open_window`] hands the request to the executor and returns a
+    /// task. A caller already inside an app update — a listener opening a
+    /// popup, a test driving a view — cannot complete that task there, because
+    /// its first poll needs the app borrow the caller holds. This method builds
+    /// the window in place instead and returns the handle, which is what such a
+    /// caller needs. The window is drawn once before this returns.
+    pub fn open_window_now<V: 'static + Render>(
+        &mut self,
+        options: crate::WindowOptions,
+        build_root_view: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+    ) -> Result<WindowHandle<V>> {
+        if self.quitting {
+            return Err(anyhow!("app is quitting"));
+        }
+        crate::fast::open_window::open_sync(self, options, build_root_view)
     }
 
     pub(crate) fn open_window_sync<V: 'static + Render>(
@@ -1795,42 +1810,7 @@ impl App {
         options: crate::WindowOptions,
         build_root_view: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
     ) -> anyhow::Result<WindowHandle<V>> {
-        self.update(|cx| {
-            let id = cx.windows.insert(None);
-            let handle = WindowHandle::new(id);
-            match Window::new(handle.into(), options, cx) {
-                Ok(mut window) => {
-                    cx.window_update_stack.push(WindowUpdateEntry {
-                        window_id: id,
-                        display_id: window.display_id(),
-                        pending_image_drops: Vec::new(),
-                    });
-                    let root_view = build_root_view(&mut window, cx);
-                    if let Some(entry) = cx.window_update_stack.pop() {
-                        for image in entry.pending_image_drops {
-                            window.drop_image(image).log_err();
-                        }
-                    }
-                    window.root.replace(root_view.into());
-                    window.defer(cx, |window: &mut Window, cx| window.appearance_changed(cx));
-
-                    // allow a window to draw at least once before returning
-                    // this didn't cause any issues on non windows platforms as it seems we always won the race to on_request_frame
-                    // on windows we quite frequently lose the race and return a window that has never rendered, which leads to a crash
-                    // where DispatchTree::root_node_id asserts on empty nodes
-                    let clear = window.draw(cx);
-                    clear.clear(cx);
-
-                    cx.window_handles.insert(id, window.handle);
-                    cx.windows.get_mut(id).unwrap().replace(Box::new(window));
-                    Ok(handle)
-                }
-                Err(e) => {
-                    cx.windows.remove(id);
-                    Err(e)
-                }
-            }
-        })
+        crate::fast::open_window::open_sync(self, options, build_root_view)
     }
 
     /// Instructs the platform to activate the application by bringing it to the foreground.

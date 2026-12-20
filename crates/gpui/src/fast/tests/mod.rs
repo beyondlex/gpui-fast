@@ -12,6 +12,7 @@ mod font_resolution;
 mod global_id;
 mod glyph_transform;
 mod input_modality;
+mod keymap;
 mod interactive_text;
 pub(super) mod layers;
 mod layers_lists;

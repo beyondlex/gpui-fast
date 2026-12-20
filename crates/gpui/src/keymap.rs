@@ -1,5 +1,5 @@
-mod binding;
-mod context;
+pub(crate) mod binding;
+pub(crate) mod context;
 
 pub use binding::*;
 pub use context::*;
@@ -271,12 +271,8 @@ impl Keymap {
     }
     /// Check if the given binding is enabled, given a certain key context.
     /// Returns the deepest depth at which the binding matches, or None if it doesn't match.
-    fn binding_enabled(&self, binding: &KeyBinding, contexts: &[KeyContext]) -> Option<usize> {
-        if let Some(predicate) = &binding.context_predicate {
-            predicate.depth_of(contexts)
-        } else {
-            Some(contexts.len())
-        }
+    pub(crate) fn binding_enabled(&self, binding: &KeyBinding, contexts: &[KeyContext]) -> Option<usize> {
+        crate::fast::keymap::binding_depth(binding, contexts)
     }
 
     /// Find the bindings that can follow the current input sequence, in precedence order. Only
@@ -347,47 +343,6 @@ mod tests {
         test_only,
         [ActionAlpha, ActionBeta, ActionGamma, ActionDelta,]
     );
-
-    #[test]
-    fn test_keymap() {
-        let bindings = [
-            KeyBinding::new("ctrl-a", ActionAlpha {}, None),
-            KeyBinding::new("ctrl-a", ActionBeta {}, Some("pane")),
-            KeyBinding::new("ctrl-a", ActionGamma {}, Some("editor && mode==full")),
-        ];
-
-        let mut keymap = Keymap::default();
-        keymap.add_bindings(bindings.clone());
-
-        // global bindings are enabled in all contexts
-        assert_eq!(keymap.binding_enabled(&bindings[0], &[]), Some(0));
-        assert_eq!(
-            keymap.binding_enabled(&bindings[0], &[KeyContext::parse("terminal").unwrap()]),
-            Some(1)
-        );
-
-        // contextual bindings are enabled in contexts that match their predicate
-        assert_eq!(
-            keymap.binding_enabled(&bindings[1], &[KeyContext::parse("barf x=y").unwrap()]),
-            None
-        );
-        assert_eq!(
-            keymap.binding_enabled(&bindings[1], &[KeyContext::parse("pane x=y").unwrap()]),
-            Some(1)
-        );
-
-        assert_eq!(
-            keymap.binding_enabled(&bindings[2], &[KeyContext::parse("editor").unwrap()]),
-            None
-        );
-        assert_eq!(
-            keymap.binding_enabled(
-                &bindings[2],
-                &[KeyContext::parse("editor mode=full").unwrap()]
-            ),
-            Some(1)
-        );
-    }
 
     #[test]
     fn test_depth_precedence() {

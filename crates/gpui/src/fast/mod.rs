@@ -33,6 +33,7 @@ pub(crate) mod interactivity;
 pub(crate) mod layers;
 pub(crate) mod layout;
 pub(crate) mod layout_bounds;
+pub(crate) mod keymap;
 pub(crate) mod layout_key;
 #[cfg(test)]
 mod line_break;

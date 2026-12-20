@@ -30,6 +30,7 @@ pub(crate) mod glyphs;
 pub(crate) mod input_modality;
 pub(crate) mod interactive_text;
 pub(crate) mod interactivity;
+pub(crate) mod keymap;
 pub(crate) mod layers;
 pub(crate) mod layout;
 pub(crate) mod layout_bounds;

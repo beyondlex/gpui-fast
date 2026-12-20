@@ -7238,24 +7238,6 @@ impl Window {
 
     // If modifiers are not excessive (e.g. AltGr), and the input handler is accepting text input,
     // we prefer the text input over bindings.
-    fn input_preference(&mut self, event: &dyn Any, cx: &mut App) -> InputPreference {
-        let prefer_character_input = event
-            .downcast_ref::<KeyDownEvent>()
-            .is_some_and(|key_down_event| key_down_event.prefer_character_input);
-        if !prefer_character_input {
-            return InputPreference::KeyBindings;
-        }
-        let Some(mut input_handler) = self.platform_window.take_input_handler() else {
-            return InputPreference::KeyBindings;
-        };
-        let accepts_text_input = input_handler.accepts_text_input(self, cx);
-        self.platform_window.set_input_handler(input_handler);
-        if accepts_text_input {
-            InputPreference::CharacterInput
-        } else {
-            InputPreference::KeyBindings
-        }
-    }
 
     fn dispatch_key_event(&mut self, event: &dyn Any, cx: &mut App) {
         if self.invalidator.is_dirty() {
@@ -7344,10 +7326,11 @@ impl Window {
         }
 
         // crate::fast::pre_binding: a focus-path node may claim the key first.
-        if self.claim_pre_binding_key(event, &keystroke, input_preference, dispatch_path.clone(), cx) {
+        if self.claim_pre_binding_key(event, &keystroke, input_preference, &dispatch_path, cx) {
             return;
         }
 
+        let had_pending = self.has_pending_keystrokes();
         let mut currently_pending = self.pending_input.take().unwrap_or_default();
         if currently_pending.focus.is_some() && currently_pending.focus != self.focus {
             currently_pending = PendingInput::default();
@@ -7405,7 +7388,8 @@ impl Window {
         }
 
         // Interceptors or replayed actions may have changed whether the input handler accepts text.
-        let input_preference = self.input_preference(event, cx);
+        let input_preference =
+            crate::fast::input_preference::preference(self, event, had_pending, cx);
         if input_preference == InputPreference::KeyBindings {
             for binding in match_result.bindings {
                 self.dispatch_action_on_node(node_id, binding.action.as_ref(), cx);

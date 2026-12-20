@@ -84,7 +84,7 @@ impl Window {
         event: &dyn Any,
         keystroke: &Keystroke,
         input_preference: InputPreference,
-        dispatch_path: SmallVec<[DispatchNodeId; 32]>,
+        dispatch_path: &SmallVec<[DispatchNodeId; 32]>,
         cx: &mut App,
     ) -> bool {
         if event.downcast_ref::<KeyDownEvent>().is_none() {
@@ -103,7 +103,7 @@ impl Window {
                     event,
                     Some(keystroke),
                     input_preference,
-                    dispatch_path,
+                    dispatch_path.clone(),
                     self.context_stack(),
                     cx,
                 );

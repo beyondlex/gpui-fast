@@ -1040,6 +1040,7 @@ impl MacWindow {
             is_minimizable,
             focus,
             show,
+            mouse_passthrough: fast_mouse_passthrough,
             display_id,
             window_min_size,
             tabbing_identifier,
@@ -1056,7 +1057,11 @@ impl MacWindow {
         let bounds = window_bounds.get_bounds();
         autoreleasepool(|_| unsafe {
             let renderer = renderer::new_renderer(renderer_context, false, use_display_p3)?;
-            let allows_automatic_window_tabbing = tabbing_identifier.is_some();
+            let allows_automatic_window_tabbing =
+                crate::fast::mouse_passthrough::allows_automatic_tabbing(
+                    tabbing_identifier.is_some(),
+                    fast_mouse_passthrough,
+                );
             if allows_automatic_window_tabbing {
                 let () = msg_send![class!(NSWindow), setAllowsAutomaticWindowTabbing: Bool::YES];
             } else {
@@ -1281,6 +1286,9 @@ impl MacWindow {
 
             let _: () = msg_send![native_window, setMovable: is_movable.to_objc()];
 
+            if crate::fast::mouse_passthrough::ignores_mouse_events(fast_mouse_passthrough) {
+                let _: () = msg_send![native_window, setIgnoresMouseEvents: Bool::YES];
+            }
             if let Some(window_min_size) = window_min_size {
                 let _: () = msg_send![native_window, setContentMinSize: NSSize {
                     width: window_min_size.width.to_f64(),
@@ -1344,11 +1352,16 @@ impl MacWindow {
                     if kind == WindowKind::Floating {
                         // Let the window float keep above normal windows.
                         let _: () = msg_send![native_window, setLevel: NSFloatingWindowLevel];
-                        let _: () = msg_send![native_window, setAcceptsMouseMovedEvents: Bool::YES];
+                        if crate::fast::mouse_passthrough::tracks_mouse(fast_mouse_passthrough) {
+                            let _: () =
+                                msg_send![native_window, setAcceptsMouseMovedEvents: Bool::YES];
+                        }
                     } else {
                         let _: () = msg_send![native_window, setLevel: NSNormalWindowLevel];
                         let _: () = msg_send![native_window, setAcceptsMouseMovedEvents: Bool::NO];
-                        add_mouse_tracking_area(tracking_view);
+                        if crate::fast::mouse_passthrough::tracks_mouse(fast_mouse_passthrough) {
+                            add_mouse_tracking_area(tracking_view);
+                        }
                     }
 
                     if let Some(tabbing_identifier) = tabbing_identifier {
@@ -1359,7 +1372,9 @@ impl MacWindow {
                     }
                 }
                 WindowKind::PopUp | WindowKind::AnchoredPopup(_) => {
-                    add_mouse_tracking_area(tracking_view);
+                    if crate::fast::mouse_passthrough::tracks_mouse(fast_mouse_passthrough) {
+                        add_mouse_tracking_area(tracking_view);
+                    }
 
                     let _: () = msg_send![native_window, setLevel: NSPopUpWindowLevel];
                     let _: () = msg_send![
@@ -1417,7 +1432,7 @@ impl MacWindow {
                 }
             }
 
-            if focus && show {
+            if show && crate::fast::mouse_passthrough::wants_key(focus, fast_mouse_passthrough) {
                 let _: () =
                     msg_send![native_window, makeKeyAndOrderFront: ptr::null_mut::<AnyObject>()];
             } else if show {

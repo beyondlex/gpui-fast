@@ -2778,6 +2778,16 @@ pub struct WindowOptions {
     /// Whether the window should be shown when created
     pub show: bool,
 
+    /// Whether mouse events should pass through the window to the window below it.
+    ///
+    /// A passthrough window is still drawn and updated normally, but it never
+    /// becomes key and never intercepts a click. Use it for non-interactive
+    /// surfaces such as toasts and notifications that float above the app.
+    ///
+    /// Supported on macOS (crate::fast::mouse_passthrough); other platforms
+    /// currently ignore the option.
+    pub mouse_passthrough: bool,
+
     /// The kind of window to create
     pub kind: WindowKind,
 
@@ -2901,6 +2911,12 @@ pub struct WindowParams {
     #[cfg_attr(any(target_os = "linux", target_os = "freebsd"), allow(dead_code))]
     pub show: bool,
 
+    /// Whether mouse events should pass through the window to the window below it.
+    ///
+    /// See [`WindowOptions::mouse_passthrough`] (crate::fast::mouse_passthrough
+    /// applies it on macOS).
+    pub mouse_passthrough: bool,
+
     /// An image to set as the window icon (x11 only)
     #[cfg_attr(feature = "wayland", allow(dead_code))]
     pub icon: Option<Arc<image::RgbaImage>>,
@@ -2967,6 +2983,8 @@ impl Default for WindowOptions {
             }),
             focus: true,
             show: true,
+            // crate::fast::mouse_passthrough: off unless asked for.
+            mouse_passthrough: false,
             kind: WindowKind::Normal,
             is_movable: true,
             app_owns_titlebar_drag: false,

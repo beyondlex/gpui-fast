@@ -25,6 +25,7 @@ mod number_shaping;
 mod observers;
 mod oracle;
 mod pointer;
+mod pre_binding;
 mod press;
 mod retained;
 mod retained_bench;

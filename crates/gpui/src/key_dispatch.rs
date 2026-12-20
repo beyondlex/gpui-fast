@@ -84,6 +84,8 @@ pub(crate) struct DispatchNode {
     pub action_listeners: crate::fast::dispatch::Listeners<DispatchActionListener>,
     pub modifiers_changed_listeners: crate::fast::dispatch::Listeners<ModifiersChangedListener>,
     pub context: Option<KeyContext>,
+    /// crate::fast::pre_binding: claims a key before the keymap, focus path only.
+    pub pre_binding_key_handler: crate::fast::pre_binding::Handler,
     pub focus_id: Option<FocusId>,
     pub(crate) view_id: Option<EntityId>,
     pub(crate) parent: Option<DispatchNodeId>,
@@ -552,7 +554,7 @@ impl DispatchTree {
         &self.nodes[node_id.0]
     }
 
-    fn active_node(&mut self) -> &mut DispatchNode {
+    pub(crate) fn active_node(&mut self) -> &mut DispatchNode {
         let active_node_id = self.active_node_id().unwrap();
         &mut self.nodes[active_node_id.0]
     }

@@ -7343,6 +7343,11 @@ impl Window {
             return;
         }
 
+        // crate::fast::pre_binding: a focus-path node may claim the key first.
+        if self.claim_pre_binding_key(event, &keystroke, input_preference, dispatch_path.clone(), cx) {
+            return;
+        }
+
         let mut currently_pending = self.pending_input.take().unwrap_or_default();
         if currently_pending.focus.is_some() && currently_pending.focus != self.focus {
             currently_pending = PendingInput::default();
@@ -7477,7 +7482,7 @@ impl Window {
         self.replay_pending_input(to_replay, cx)
     }
 
-    fn finish_dispatch_key_event(
+    pub(crate) fn finish_dispatch_key_event(
         &mut self,
         event: &dyn Any,
         recognized_keystroke: Option<&Keystroke>,

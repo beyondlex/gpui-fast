@@ -19,7 +19,8 @@ use crate::{
     Action, AnyDrag, AnyElement, AnyTooltip, AnyView, App, BackGestureEvent, Bounds, ClickEvent,
     DispatchPhase, Display, Element, ElementId, Entity, EntityId, ExternalDragPayload,
     ExternalDragPayloadSource, FileDropEvent, FocusHandle, Global, GlobalElementId, Hitbox,
-    HitboxBehavior, HitboxId, InspectorElementId, IsZero, KeyContext, KeyDownEvent, KeyUpEvent,
+    HitboxBehavior, HitboxId, InspectorElementId, IsZero, KeyContext, KeyDownEvent, Keystroke,
+    KeyUpEvent,
     KeyboardButton, KeyboardClickEvent, LayoutId, LongPressEvent, ModifiersChangedEvent,
     MouseButton, MouseClickEvent, MouseDownEvent, MouseExitEvent, MouseMoveEvent,
     MousePressureEvent, MouseUpEvent, OngoingScroll, Overflow, ParentElement, PinchEvent, Pixels,
@@ -812,6 +813,19 @@ pub trait InteractiveElement: Sized {
     fn track_focus(mut self, focus_handle: &FocusHandle) -> Self {
         self.interactivity().focusable = true;
         self.interactivity().tracked_focus_handle = Some(focus_handle.clone());
+        self
+    }
+
+    /// Claims every keystroke of an input mode before the keymap: the handler
+    /// runs only while this element is on the focus dispatch path, deepest
+    /// first, and `true` consumes the key without starting a pending chord.
+    /// `crate::fast::pre_binding` holds the rules and the contract tests.
+    fn on_pre_binding_key(
+        mut self,
+        handler: impl Fn(&Keystroke, &mut Window, &mut App) -> bool + 'static,
+    ) -> Self {
+        self.interactivity().pre_binding_key_handler =
+            crate::fast::pre_binding::Handler::new(handler);
         self
     }
 
@@ -2268,6 +2282,8 @@ pub struct Interactivity {
     pub(crate) tooltip_id: Option<TooltipId>,
     pub(crate) content_size: Size<Pixels>,
     pub(crate) key_context: Option<KeyContext>,
+    /// crate::fast::pre_binding: claims a key before the keymap, focus path only.
+    pub(crate) pre_binding_key_handler: crate::fast::pre_binding::Handler,
     pub(crate) focusable: bool,
     pub(crate) tracked_focus_handle: Option<FocusHandle>,
     pub(crate) tracked_scroll_handle: Option<ScrollHandle>,
@@ -3490,6 +3506,7 @@ impl Interactivity {
         if let Some(context) = self.key_context.clone() {
             window.set_key_context(context);
         }
+        crate::fast::pre_binding::paint_handler(window, &mut self.pre_binding_key_handler);
 
         for listener in key_down_listeners {
             window.on_key_event(move |event: &KeyDownEvent, phase, window, cx| {

@@ -93,6 +93,7 @@ pub(crate) fn copy_nodes(
             action_listeners: mem::take(&mut node.action_listeners),
             modifiers_changed_listeners: mem::take(&mut node.modifiers_changed_listeners),
             context: node.context.clone(),
+            pre_binding_key_handler: node.pre_binding_key_handler.take(),
             focus_id: node.focus_id,
             view_id,
             parent,

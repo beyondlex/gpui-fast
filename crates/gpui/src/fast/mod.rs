@@ -45,6 +45,7 @@ pub(crate) mod observers;
 pub(crate) mod page_wheel;
 pub(crate) mod path_cache;
 pub(crate) mod pointer;
+pub(crate) mod pre_binding;
 pub(crate) mod press;
 pub(crate) mod retained;
 pub(crate) mod rounded_clip;

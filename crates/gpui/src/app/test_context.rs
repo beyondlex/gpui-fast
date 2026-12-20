@@ -1033,7 +1033,11 @@ impl VisualTestContext {
     ///
     /// Returns `None` in builds without `debug_assertions`, which don't record
     /// selectors; see [`crate::InteractiveElement::debug_selector`].
-    pub fn debug_bounds(&mut self, selector: &'static str) -> Option<Bounds<Pixels>> {
+    ///
+    /// Takes any `&str` rather than upstream's `&'static str`, so a test can
+    /// build its selector from runtime values (a `format!` of the item under
+    /// test); gpui-fast relaxed this so alacer's tests need no `Box::leak`.
+    pub fn debug_bounds(&mut self, selector: &str) -> Option<Bounds<Pixels>> {
         self.update(|window, _| window.rendered_frame.debug_bounds.get(selector).copied())
     }
 

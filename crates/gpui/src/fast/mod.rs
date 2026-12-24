@@ -31,7 +31,6 @@ pub(crate) mod input_modality;
 pub(crate) mod input_preference;
 pub(crate) mod interactive_text;
 pub(crate) mod interactivity;
-pub(crate) mod keymap;
 pub(crate) mod keystroke;
 pub(crate) mod layers;
 pub(crate) mod layout;

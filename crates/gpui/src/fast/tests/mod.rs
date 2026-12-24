@@ -15,7 +15,6 @@ mod glyph_transform;
 mod input_modality;
 mod input_preference;
 mod interactive_text;
-mod keymap;
 pub(super) mod layers;
 mod layers_lists;
 mod layers_oracle;

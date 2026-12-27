@@ -14,6 +14,5 @@ pub(crate) mod ime_key;
 pub(crate) mod marked_text;
 pub(crate) mod menu;
 pub(crate) mod missed_present;
-pub(crate) mod mouse_passthrough;
 pub(crate) mod popup_host;
 pub(crate) mod restart;
